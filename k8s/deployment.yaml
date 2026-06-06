@@ -1,0 +1,127 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecommerce
+---
+# ==========================================
+# Database Deployments (Shared Postgres)
+# In production, use AWS RDS instead
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: ecommerce
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15
+          env:
+            - name: POSTGRES_PASSWORD
+              value: "postgres"
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_MULTIPLE_DATABASES
+              value: "auth_db,product_db,order_db,payment_db"
+          ports:
+            - containerPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-service
+  namespace: ecommerce
+spec:
+  selector:
+    app: postgres
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432
+
+---
+# ==========================================
+# ConfigMap & Secrets
+# ==========================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecommerce-config
+  namespace: ecommerce
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  AUTH_SERVICE_URL: "http://auth-service:3000"
+  PRODUCT_SERVICE_URL: "http://product-service:3000"
+  ORDER_SERVICE_URL: "http://order-service:3000"
+  PAYMENT_SERVICE_URL: "http://payment-service:3000"
+  AUTH_DATABASE_URL: "postgresql://postgres:postgres@postgres-service:5432/auth_db?schema=public"
+  PRODUCT_DATABASE_URL: "postgresql://postgres:postgres@postgres-service:5432/product_db?schema=public"
+  ORDER_DATABASE_URL: "postgresql://postgres:postgres@postgres-service:5432/order_db?schema=public"
+  PAYMENT_DATABASE_URL: "postgresql://postgres:postgres@postgres-service:5432/payment_db?schema=public"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ecommerce-secrets
+  namespace: ecommerce
+type: Opaque
+stringData:
+  JWT_SECRET: "super-secret-jwt-key-change-in-prod"
+  INTERNAL_SERVICE_KEY: "super-secret-internal-key-change-in-prod"
+
+---
+# ==========================================
+# API Gateway
+# ==========================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: ecommerce
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: ecommerce/api-gateway:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: ecommerce-config
+            - secretRef:
+                name: ecommerce-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway-service
+  namespace: ecommerce
+spec:
+  type: LoadBalancer
+  selector:
+    app: api-gateway
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+
+# (Other microservices follow the same pattern as the API Gateway deployment)

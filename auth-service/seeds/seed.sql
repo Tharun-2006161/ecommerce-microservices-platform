@@ -1,0 +1,47 @@
+-- ============================================================
+-- Auth Service — Database Seed
+-- ============================================================
+-- This SQL seeds the auth database with initial users.
+-- It is mounted to the PostgreSQL container's
+-- /docker-entrypoint-initdb.d directory and runs on first init.
+--
+-- Note: Table creation is handled by Prisma migrations.
+-- This script is also referenced by the application-level
+-- seed (src/seed.ts) which runs after migrations.
+-- ============================================================
+
+-- Seed an ADMIN user for RBAC testing
+-- The application-level seed (src/seed.ts) executes this
+-- via Prisma after migrations to ensure the table exists.
+
+-- Raw SQL equivalent (for reference):
+-- INSERT INTO "users" ("id", "name", "email", "role", "provider", "providerId", "createdAt", "updatedAt")
+-- VALUES (
+--   gen_random_uuid()::text,
+--   'Admin User',
+--   'admin@ecommerce.com',
+--   'ADMIN',
+--   'local',
+--   'seeded-admin',
+--   CURRENT_TIMESTAMP,
+--   CURRENT_TIMESTAMP
+-- ) ON CONFLICT ("email") DO NOTHING;
+
+-- Seed a regular USER for testing
+-- INSERT INTO "users" ("id", "name", "email", "role", "provider", "providerId", "createdAt", "updatedAt")
+-- VALUES (
+--   gen_random_uuid()::text,
+--   'Regular User',
+--   'user@ecommerce.com',
+--   'USER',
+--   'local',
+--   'seeded-user',
+--   CURRENT_TIMESTAMP,
+--   CURRENT_TIMESTAMP
+-- ) ON CONFLICT ("email") DO NOTHING;
+
+-- ============================================================
+-- IMPORTANT: Actual seeding is done by Prisma after migration.
+-- See auth-service/src/seed.ts for the runtime seed script.
+-- This file documents the seed data for reference.
+-- ============================================================
